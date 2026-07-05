@@ -1,0 +1,13 @@
+descriptor_file: "${SGMD_OUTPUT_ROOT}/evaluation/semantickitti/sequence_08/descriptors.pt"
+output_dir: "${SGMD_OUTPUT_ROOT}/evaluation/semantickitti/sequence_08/retrieval_submap"
+device: "cpu"
+
+representation: "submap"
+submap:
+  window_size: 20
+  stride: 10
+
+k_values: [1, 5, 10, 20, 50, 100, 200]
+distance_thresholds: [5.0, 10.0, 20.0]
+temporal_exclusion: 50
+query_stride: 1

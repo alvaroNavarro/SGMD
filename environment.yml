@@ -1,0 +1,11 @@
+name: sgmd
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - -r requirements/base.txt
+
+# Install the CUDA-enabled PyTorch build and the matching TorchSparse build
+# separately. Their versions must match the local CUDA toolchain.

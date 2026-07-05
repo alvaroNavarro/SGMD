@@ -1,0 +1,12 @@
+numpy
+PyYAML
+Pillow
+opencv-python
+scipy
+tqdm
+scikit-learn
+matplotlib
+tensorboardX
+torchinfo
+prettytable
+pykitti

@@ -1,0 +1,13 @@
+pretrained_path: "${SGMD_OUTPUT_ROOT}/evaluation/semantickitti/sequence_08"
+data_root: "${SEMANTICKITTI_ROOT}"
+experiment_id: "semantic_kitti_sgmd"
+enable: true
+seq: "08"
+ignore_semantics: false
+ignore_safety: false
+offset: 0
+every_n: 10
+max_images: 20
+out_dir: "${SGMD_OUTPUT_ROOT}/visualization"
+visual_style:
+  point_size: 1

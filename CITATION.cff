@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use SGMD, please cite the associated paper and this software."
+title: "SGMD: Semantic-Guided Multimodal Descriptor"
+type: software
+version: 0.1.0
+date-released: 2026-07-03
+authors:
+  - family-names: "SGMD Contributors"
+license: BSD-3-Clause

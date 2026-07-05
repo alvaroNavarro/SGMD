@@ -1,0 +1,119 @@
+# Reproducible five-phase SGMD training configuration.
+# Set SEMANTICKITTI_ROOT before running this configuration.
+
+save_path: "${SGMD_OUTPUT_ROOT}/runs"
+seed: 1
+deterministic: false
+gpu: "0"
+print_frequency: 10
+n_threads: 8
+experiment_id: "semantic_kitti_sgmd"
+rank: 0
+
+val_only: false
+has_label: true
+is_debug: false
+val_frequency: 2
+
+output:
+  save_checkpoints: true
+  save_training_images: true
+  training_image_phases: [1, 2, 3]
+  training_image_every_n_epochs: 2
+  training_image_max_batches_per_epoch: 1
+  save_tensorboard: true
+  save_tensorboard_images: false
+  save_batch_features: false
+  resume_in_place: true
+
+n_epochs: 115
+batch_size: [4, 2]
+phase_schedule:
+  - {phase: 1, name: "fusion", start_epoch: 0, end_epoch: 30}
+  - {phase: 2, name: "refinement", start_epoch: 30, end_epoch: 60}
+  - {phase: 3, name: "segmentation_joint", start_epoch: 60, end_epoch: 65}
+  - {phase: 4, name: "descriptor", start_epoch: 65, end_epoch: 80}
+  - {phase: 5, name: "full_joint", start_epoch: 80, end_epoch: 115}
+
+lidar_lr: 0.0001
+refine_lr: 0.001
+descriptor_lr: 0.0001
+aux_lr: 0.000005
+warmup_epochs: 1
+momentum: 0.9
+weight_decay: 0.00001
+
+dataset: "SemanticKitti"
+nclasses: 20
+data_root: "${SEMANTICKITTI_ROOT}"
+dataset_config_path: "../../pc_processor/dataset/semantic_kitti/semantic-kitti.yaml"
+
+net_type: "SGMD"
+fusion_module: "ffam_pp"
+base_channels: 32
+img_backbone: "resnet34"
+imagenet_pretrained: true
+
+descriptor_hidden_dim: 128
+descriptor_dim: 256
+contrastive_temperature: 0.07
+
+lambda: 0.3
+lambda_contrastive: 0.1
+gamma: 0.5
+tau: 0.7
+
+checkpoint: null
+pretrained_model: null
+
+cls_freq: [
+  0.0000e+00, 2.0249e+07, 4.9074e+04, 1.8646e+05, 9.5816e+05,
+  1.0277e+06, 1.6523e+05, 8.1118e+04, 8.0049e+04, 1.0812e+08,
+  4.6003e+06, 4.5098e+07, 1.2188e+06, 3.4767e+07, 2.5586e+07,
+  9.0230e+07, 2.5993e+06, 2.4159e+07, 1.3285e+06, 2.9594e+05
+]
+
+augmentation:
+  name: "Perspective View Projection"
+  p_flipx: 0.0
+  p_flipy: 0.5
+  p_transx: 0.5
+  trans_xmin: -5
+  trans_xmax: 5
+  p_transy: 0.5
+  trans_ymin: -3
+  trans_ymax: 3
+  p_transz: 0.5
+  trans_zmin: -1
+  trans_zmax: 0.0
+  p_rot_roll: 0.5
+  rot_rollmin: -5
+  rot_rollmax: 5
+  p_rot_pitch: 0.5
+  rot_pitchmin: -5
+  rot_pitchmax: 5
+  p_rot_yaw: 0.5
+  rot_yawmin: 5
+  rot_yawmax: -5
+  img_jitter: [0.1, 0.1, 0.1]
+
+sensor:
+  name: "HDL64"
+  type: "perception"
+  proj_h: 270
+  proj_w: 1206
+  proj_ht: 256
+  proj_wt: 1200
+  h_pad: 7
+  w_pad: 3
+  img_mean: [12.12, 10.88, 0.23, -1.04, 0.21]
+  img_stds: [12.32, 11.47, 6.91, 0.86, 0.16]
+
+post:
+  KNN:
+    use: false
+    params:
+      knn: 5
+      search: 5
+      sigma: 1.0
+      cutoff: 1.0

@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import sys
+
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from tasks.SGMD.main import Experiment
+from tasks.SGMD.option import Option
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Train SGMD with the configured five-phase schedule."
+    )
+    parser.add_argument("config", help="Path to a training YAML config.")
+    args = parser.parse_args()
+    experiment = Experiment(Option(os.path.abspath(args.config)))
+    experiment.run()
+
+
+if __name__ == "__main__":
+    main()

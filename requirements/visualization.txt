@@ -1,0 +1,3 @@
+-r base.txt
+vispy
+PyQt5
