@@ -85,7 +85,8 @@ class semanticKITTI_refine_PerspectiveViewLoader(Dataset):
             image = self.img_jitter(image)
         image = np.array(image)
 
-        seq_id, _ = self.dataset.parsePathInfoByIndex(index)
+        seq_id, frame_id = self.dataset.parsePathInfoByIndex(index)
+        pose = self.dataset.getPose(seq_id, frame_id)
 
         # -------------------------------------------------
         # 2. PROJECT LiDAR → IMAGE
@@ -228,7 +229,11 @@ class semanticKITTI_refine_PerspectiveViewLoader(Dataset):
             unproj_keep_poincloud,
             unproj_sem_label,
             n_points,
-            torch.from_numpy(depth_all)
+            {
+                "seq_id": int(seq_id),
+                "frame_id": int(frame_id),
+                "pose": torch.from_numpy(pose.astype(np.float32)),
+            }
         )
 
     def __len__(self):

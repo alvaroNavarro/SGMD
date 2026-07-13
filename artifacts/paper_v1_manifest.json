@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "release_id": "sgmd-paper-v1",
+  "status": "clean-reproduction-complete-local",
+  "selected_checkpoint": {
+    "id": "sgmd-paper-v1-epoch109",
+    "publication_filename": "sgmd_paper_v1_epoch109.pth",
+    "local_path": "/mnt/d/Alvaro_workspace/experiments/SalsaNextFusionMMPNet-SemanticKitti/log_SemanticKitti_MMPSSNet-resnet34_epoch110-bs[4, 2]-lr0.0001_2026-06-05_17_31_35/checkpoint/best_Recall_model.pth",
+    "sha256": "e83ef3b0bf2c6e510b99833edefde879629ee6d6315df39ea662528a0cb296dc",
+    "size_bytes": 497738003,
+    "epoch_index": 109,
+    "epoch_human": 110,
+    "phase": 5,
+    "fusion_module": "ffam_pp",
+    "descriptor_dim": 256,
+    "model_tensors": 630,
+    "refinement_tensors": 311,
+    "descriptor_tensors": 12,
+    "selection": {
+      "metric": "validation_spatial_recall_at_10",
+      "value": 0.0471,
+      "top1": 0.9369,
+      "recall_at_10": 1.0,
+      "refine_iou": 0.5657
+    }
+  },
+  "historical_continuation_start": {
+    "id": "sgmd-paper-v1-epoch99",
+    "local_path": "/mnt/d/Alvaro_workspace/experiments/SalsaNextFusionMMPNet-SemanticKitti/log_SemanticKitti_MMPSSNet-resnet34_epoch100-bs[4, 2]-lr0.0001_2026-06-04_10_01_31/checkpoint/checkpoint.pth",
+    "sha256": "8071995f0de7328ace862eb1987ef4d703b437397fbaf481c4549ff326d843b5",
+    "size_bytes": 497722568,
+    "epoch_index": 99,
+    "epoch_human": 100,
+    "phase": 4
+  },
+  "training_contract": {
+    "config": "configs/paper/paper_v1.yaml",
+    "historical_continuation_config": "configs/paper/paper_v1_resume_epoch100.yaml",
+    "train_sequences": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      10
+    ],
+    "validation_sequences": [
+      8
+    ],
+    "phase_boundaries": [
+      0,
+      30,
+      60,
+      65,
+      100,
+      110
+    ],
+    "loss_variant": "spatial_multi_positive_infonce_memory_bank",
+    "hard_negative_topk": 0,
+    "memory_size": 4096
+  },
+  "compatibility": {
+    "checkpoint_schema": "legacy-mmpss",
+    "sgmd_training_code_ready": true,
+    "semantic_kitti_only": true,
+    "selected_checkpoint_strict_loading": "passed",
+    "five_phase_gpu_smoke": "passed",
+    "smoke_date": "2026-07-05",
+    "reason": "The spatial multi-positive loss, memory bank, SemanticKITTI pose metadata, GroupNorm descriptor, phase-safe resume, and phases 1-5 GPU paths were validated."
+  },
+  "clean_reproduction": {
+    "status": "completed",
+    "date": "2026-07-12",
+    "manifest": "artifacts/paper_v1_clean_reproduction_manifest.json",
+    "environment_lock": "artifacts/paper_v1_environment_lock.json",
+    "completed_epoch_index": 109,
+    "completed_phase": 5,
+    "selected_descriptor_checkpoint_sha256": "3b79347bc5d57644e7c4939b0993b19e2b428876c01662303e56362e982a3c30",
+    "latest_training_checkpoint_sha256": "690c97c3e7ed31a98aca696b30b01b38177c490108f5b213e2179a950370d585"
+  }
+}

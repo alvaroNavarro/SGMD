@@ -76,9 +76,25 @@ class Trainer(object):
 
         self.contrastive_loss = FullContrastiveLoss(
             temperature=self.settings.contrastive_temperature,
-            alpha=0.1,
-            beta=0.1
+            alpha=self.settings.semantic_alignment_weight,
+            spatial_positive_distance=self.settings.spatial_positive_distance,
+            spatial_negative_exclusion_distance=(
+                self.settings.spatial_negative_exclusion_distance
+            ),
+            spatial_hard_negative_distance=(
+                self.settings.spatial_hard_negative_distance
+            ),
+            spatial_hard_negative_topk=(
+                self.settings.spatial_hard_negative_topk
+            ),
+            spatial_hard_negative_weight=(
+                self.settings.spatial_hard_negative_weight
+            ),
+            spatial_temporal_window=self.settings.spatial_temporal_window,
         ).cuda()
+        self.descriptor_memory_bank = None
+        self.descriptor_memory_metadata = None
+        self.descriptor_memory_size = self.settings.descriptor_memory_size
 
         # init criterion
         self.criterion = self._initCriterion()
@@ -107,7 +123,9 @@ class Trainer(object):
         # get metrics for descriptor
         self.metric_descriptor = pc_processor.metrics.DescriptorEval(
             device=torch.device("cpu"),
-            recall_ks=[1,5,10]
+            recall_ks=[1,5,10],
+            spatial_positive_distance=self.settings.spatial_positive_distance,
+            spatial_temporal_window=self.settings.spatial_temporal_window,
         )
         self.metric_descriptor.reset()
 
@@ -248,7 +266,7 @@ class Trainer(object):
             data_config_path = self.settings.dataset_config_path
             trainset = pc_processor.dataset.semantic_kitti.SemanticKitti(
                 root=self.settings.data_root,
-                sequences=[0,1,2,3,4,5,6,7,9,10],
+                sequences=self.settings.train_sequences,
                 config_path=data_config_path
             )
             semantic_kitti_yaml = yaml.safe_load(open(data_config_path, "r"))
@@ -267,7 +285,7 @@ class Trainer(object):
 
             valset = pc_processor.dataset.semantic_kitti.SemanticKitti(
                 root=self.settings.data_root,
-                sequences=[8],
+                sequences=self.settings.validation_sequences,
                 config_path=data_config_path
             )
             
@@ -396,6 +414,7 @@ class Trainer(object):
         """Build one global descriptor per sample so InfoNCE has BxB logits."""
         descriptor_i_list = []
         descriptor_j_list = []
+        descriptor_batch_ids = []
 
         semantic_probs = F.softmax(semantic_logits.float(), dim=-1)
         depth = torch.norm(xyz.float(), dim=1, keepdim=True)
@@ -410,40 +429,213 @@ class Trainer(object):
             if refined_b.numel() == 0:
                 continue
 
-            if refined_b.shape[0] > max_desc_points:
-                idx = torch.randperm(refined_b.shape[0], device=refined_b.device)[:max_desc_points]
-                refined_b = refined_b[idx]
-                semantic_b = semantic_b[idx]
-                depth_b = depth_b[idx]
-
-            refined_b = refined_b.unsqueeze(0)
-            semantic_b = semantic_b.unsqueeze(0)
-            depth_b = depth_b.unsqueeze(0)
-
-            descriptor_i = self.descriptor_head(
+            refined_i, depth_i, semantic_i = self._sample_descriptor_view(
                 refined_b,
                 depth_b,
-                semantic_b
+                semantic_b,
+                max_desc_points=max_desc_points,
+            )
+            refined_j, depth_j, semantic_j = self._sample_descriptor_view(
+                refined_b,
+                depth_b,
+                semantic_b,
+                max_desc_points=max_desc_points,
             )
 
-            refined_b_aug = refined_b + 0.01 * torch.randn_like(refined_b)
+            descriptor_i = self.descriptor_head(
+                refined_i,
+                depth_i,
+                semantic_i,
+            )
 
             descriptor_j = self.descriptor_head(
-                refined_b_aug,
-                depth_b,
-                semantic_b
+                refined_j,
+                depth_j,
+                semantic_j,
             )
 
             descriptor_i_list.append(descriptor_i)
             descriptor_j_list.append(descriptor_j)
+            descriptor_batch_ids.append(int(b.item()))
 
         if len(descriptor_i_list) < 2:
-            return None, None
+            return None, None, None
 
         return (
             torch.cat(descriptor_i_list, dim=0),
-            torch.cat(descriptor_j_list, dim=0)
+            torch.cat(descriptor_j_list, dim=0),
+            torch.as_tensor(descriptor_batch_ids, dtype=torch.long),
         )
+
+    def _sample_descriptor_view(
+        self,
+        refined_features,
+        depth,
+        semantic_probs,
+        max_desc_points=8192,
+        point_keep_ratio=0.75,
+        min_points=128,
+        feature_noise_std=0.02,
+        depth_noise_std=0.01,
+    ):
+        num_points = refined_features.shape[0]
+        view_points = min(num_points, max_desc_points)
+
+        if num_points > view_points:
+            index = torch.randperm(
+                num_points,
+                device=refined_features.device,
+            )[:view_points]
+            refined_features = refined_features[index]
+            depth = depth[index]
+            semantic_probs = semantic_probs[index]
+
+        keep_points = int(view_points * point_keep_ratio)
+        keep_points = max(
+            1,
+            min(view_points, max(min_points, keep_points)),
+        )
+        if keep_points < view_points:
+            index = torch.randperm(
+                view_points,
+                device=refined_features.device,
+            )[:keep_points]
+            refined_features = refined_features[index]
+            depth = depth[index]
+            semantic_probs = semantic_probs[index]
+
+        if feature_noise_std > 0:
+            refined_features = (
+                refined_features
+                + feature_noise_std * torch.randn_like(refined_features)
+            )
+        if depth_noise_std > 0:
+            depth = depth * (
+                1.0 + depth_noise_std * torch.randn_like(depth)
+            )
+            depth = depth.clamp(min=0.0)
+
+        return (
+            refined_features.unsqueeze(0),
+            depth.unsqueeze(0),
+            semantic_probs.unsqueeze(0),
+        )
+
+    def _get_descriptor_memory(self, device):
+        if (
+            self.descriptor_memory_bank is None
+            or self.descriptor_memory_bank.numel() == 0
+        ):
+            return None
+        return self.descriptor_memory_bank.to(device)
+
+    def _get_descriptor_memory_metadata(self, device):
+        if self.descriptor_memory_metadata is None:
+            return None
+        return {
+            key: value.to(device)
+            for key, value in self.descriptor_memory_metadata.items()
+        }
+
+    def _build_descriptor_metadata(
+        self,
+        batch_metadata,
+        descriptor_batch_ids,
+        device,
+    ):
+        if batch_metadata is None or descriptor_batch_ids is None:
+            return None
+
+        seq_ids = []
+        frame_ids = []
+        poses = []
+        for batch_id in descriptor_batch_ids.tolist():
+            metadata = batch_metadata[int(batch_id)]
+            seq_ids.append(int(metadata["seq_id"]))
+            frame_ids.append(int(metadata["frame_id"]))
+            poses.append(metadata["pose"].float())
+
+        return {
+            "seq": torch.as_tensor(
+                seq_ids,
+                dtype=torch.long,
+                device=device,
+            ),
+            "frame": torch.as_tensor(
+                frame_ids,
+                dtype=torch.long,
+                device=device,
+            ),
+            "pose": torch.stack(poses, dim=0).to(device),
+        }
+
+    @staticmethod
+    def _concat_descriptor_metadata(first, second):
+        if first is None:
+            return second
+        if second is None:
+            return first
+        return {
+            key: torch.cat([first[key], second[key]], dim=0)
+            for key in first
+        }
+
+    @staticmethod
+    def _duplicate_descriptor_metadata(metadata):
+        if metadata is None:
+            return None
+        return {
+            key: torch.cat(
+                [value.detach().cpu(), value.detach().cpu()],
+                dim=0,
+            )
+            for key, value in metadata.items()
+        }
+
+    def _update_descriptor_memory(
+        self,
+        descriptor_i,
+        descriptor_j,
+        metadata=None,
+    ):
+        if (
+            descriptor_i is None
+            or descriptor_j is None
+            or self.descriptor_memory_size <= 0
+        ):
+            return
+
+        new_descriptors = torch.cat(
+            [descriptor_i.detach(), descriptor_j.detach()],
+            dim=0,
+        ).float().cpu()
+        new_metadata = self._duplicate_descriptor_metadata(metadata)
+
+        if self.descriptor_memory_bank is None:
+            self.descriptor_memory_bank = new_descriptors
+            self.descriptor_memory_metadata = new_metadata
+        else:
+            self.descriptor_memory_bank = torch.cat(
+                [self.descriptor_memory_bank, new_descriptors],
+                dim=0,
+            )
+            self.descriptor_memory_metadata = (
+                self._concat_descriptor_metadata(
+                    self.descriptor_memory_metadata,
+                    new_metadata,
+                )
+            )
+
+        self.descriptor_memory_bank = self.descriptor_memory_bank[
+            -self.descriptor_memory_size:
+        ].contiguous()
+        if self.descriptor_memory_metadata is not None:
+            for key in self.descriptor_memory_metadata:
+                self.descriptor_memory_metadata[key] = (
+                    self.descriptor_memory_metadata[key][
+                        -self.descriptor_memory_size:
+                    ].contiguous()
+                )
 
     def _append_descriptor_metrics_csv(
         self,
@@ -485,12 +677,18 @@ class Trainer(object):
             "recall_1",
             "recall_5",
             "recall_10",
+            "spatial_recall_1",
+            "spatial_recall_5",
+            "spatial_recall_10",
+            "spatial_queries",
             "positive_similarity",
             "negative_similarity",
             "embedding_std",
-            "num_descriptors"
+            "num_descriptors",
+            "memory_bank_size",
         ]
 
+        spatial_recall = metrics.get("spatial_recall", {})
         row = {
             "epoch": epoch,
             "mode": mode,
@@ -504,10 +702,19 @@ class Trainer(object):
             "recall_1": float(metrics["recall"].get(1, 0.0)),
             "recall_5": float(metrics["recall"].get(5, 0.0)),
             "recall_10": float(metrics["recall"].get(10, 0.0)),
+            "spatial_recall_1": float(spatial_recall.get(1, 0.0)),
+            "spatial_recall_5": float(spatial_recall.get(5, 0.0)),
+            "spatial_recall_10": float(spatial_recall.get(10, 0.0)),
+            "spatial_queries": int(metrics.get("spatial_queries", 0)),
             "positive_similarity": float(metrics["positive_similarity"]),
             "negative_similarity": float(metrics["negative_similarity"]),
             "embedding_std": float(metrics["embedding_std"]),
-            "num_descriptors": int(metrics.get("num_descriptors", 0))
+            "num_descriptors": int(metrics.get("num_descriptors", 0)),
+            "memory_bank_size": (
+                int(self.descriptor_memory_bank.shape[0])
+                if self.descriptor_memory_bank is not None
+                else 0
+            ),
         }
 
         write_header = not os.path.exists(csv_path) or os.path.getsize(csv_path) == 0
@@ -1085,6 +1292,7 @@ class Trainer(object):
         loss_refine_meter = pc_processor.utils.AverageMeter()
         loss_refine_lovasz_meter = pc_processor.utils.AverageMeter()
         loss_refine_focal_meter = pc_processor.utils.AverageMeter()
+        loss_contrastive_meter = pc_processor.utils.AverageMeter()
 
         # -------------------------
         # IMAGE (solo si aplica)
@@ -1099,7 +1307,7 @@ class Trainer(object):
         self.metrics_refine.reset()    # refinement
         self.metrics_fusion.reset()    # fusion
         self.metrics_img.reset()       # image
-        if phase == 4:
+        if phase in (4, 5):
             self.metric_descriptor.reset()
 
         total_iter = len(dataloader)
@@ -1137,7 +1345,16 @@ class Trainer(object):
         labels = []
         frame_ids = []
 
-        for batch_idx, (input_feature, input_mask, input_label, mapped_pointcloud, keep_poincloud, unproj_labels, n_points, _) in enumerate(dataloader):
+        for batch_idx, (
+            input_feature,
+            input_mask,
+            input_label,
+            mapped_pointcloud,
+            keep_poincloud,
+            unproj_labels,
+            n_points,
+            batch_metadata,
+        ) in enumerate(dataloader):
 
             if batch_idx==0 and epoch == 0:
                 print("warmup_steps:", self.scheduler.warmup_steps)
@@ -1164,7 +1381,10 @@ class Trainer(object):
             total_loss = 0
 
             # ----- Summary Model -----------------------
-            if self.print_model_only_once is False:
+            if (
+                self.settings.print_model_summary
+                and self.print_model_only_once is False
+            ):
                 summary(
                     self.model,
                     input_data=(pcd_feature, img_feature)
@@ -1272,7 +1492,7 @@ class Trainer(object):
                             radius=2
                         )              
 
-                if phase == 4:
+                if phase in (4, 5):
 
                     # ======================================================
                     # BACKPROJECTION → VOXELIZATION
@@ -1312,7 +1532,11 @@ class Trainer(object):
                     batch_ids = coords_cat[:, 0].long()
                     depth = torch.norm(xyz_cat, dim=1, keepdim=True)
 
-                    descriptor_i, descriptor_j = self._compute_descriptor_pair_by_batch(
+                    (
+                        descriptor_i,
+                        descriptor_j,
+                        descriptor_batch_ids,
+                    ) = self._compute_descriptor_pair_by_batch(
                         refined_features=refined_features,
                         semantic_logits=semantic_logits,
                         xyz=xyz_cat,
@@ -1323,13 +1547,40 @@ class Trainer(object):
                     # CONTRASTIVE LOSS
                     # =========================================================
 
+                    descriptor_metadata = None
                     if descriptor_i is not None:
+                        descriptor_memory = self._get_descriptor_memory(
+                            descriptor_i.device
+                        )
+                        descriptor_memory_metadata = (
+                            self._get_descriptor_memory_metadata(
+                                descriptor_i.device
+                            )
+                        )
+                        descriptor_metadata = self._build_descriptor_metadata(
+                            batch_metadata,
+                            descriptor_batch_ids,
+                            descriptor_i.device,
+                        )
+                        candidate_metadata = (
+                            self._concat_descriptor_metadata(
+                                descriptor_metadata,
+                                descriptor_memory_metadata,
+                            )
+                        )
                         contrastive_dict = self.contrastive_loss(
                             descriptor_i.float(),
-                            descriptor_j.float()
+                            descriptor_j.float(),
+                            z_memory=descriptor_memory,
+                            query_metadata=descriptor_metadata,
+                            candidate_metadata=candidate_metadata,
                         )
 
                         contrastive_loss = contrastive_dict["L_total"]
+                        loss_contrastive_meter.update(
+                            contrastive_loss.item(),
+                            descriptor_i.shape[0],
+                        )
                     else:
                         contrastive_dict = {}
                         contrastive_loss = torch.tensor(0.0, device=device)
@@ -1529,7 +1780,12 @@ class Trainer(object):
 
                 elif phase == 4:
                     self.refine_optimizer.step()
-                    self.descriptor_optimizer.step()    
+                    self.descriptor_optimizer.step()
+                    self._update_descriptor_memory(
+                        descriptor_i,
+                        descriptor_j,
+                        descriptor_metadata,
+                    )
 
                 elif phase == 5:
                     self.optimizer.step()
@@ -1537,6 +1793,11 @@ class Trainer(object):
                         self.aux_optimizer.step()
                     self.refine_optimizer.step()
                     self.descriptor_optimizer.step()
+                    self._update_descriptor_memory(
+                        descriptor_i,
+                        descriptor_j,
+                        descriptor_metadata,
+                    )
 
                 # ======================================================
                 # LOGS
@@ -1744,7 +2005,7 @@ class Trainer(object):
                         # ======================================================
                         # BACKPROJECTION → VOXELIZATION
                         # ======================================================
-                        coords_cat, feats_cat, labels_pts_cat, inverse_cat, fusion_pred_cat, fusion_logits_cat = \
+                        coords_cat, feats_cat, labels_pts_cat, inverse_cat, fusion_pred_cat, fusion_logits_cat, _ = \
                             self.build_sparse_inputs(lidar_pred,
                                 lidar_last_feature, mapped_pointcloud, keep_poincloud,
                                 unproj_labels, n_points
@@ -1769,7 +2030,7 @@ class Trainer(object):
 
                         labels_pts = labels_pts_cat
 
-                    if phase == 4:
+                    if phase in (4, 5):
 
                         # ======================================================
                         # BACKPROJECTION → VOXELIZATION
@@ -1808,7 +2069,11 @@ class Trainer(object):
                         batch_ids = coords_cat[:, 0].long()
                         depth = torch.norm(xyz_cat, dim=1, keepdim=True)
 
-                        descriptor_i, descriptor_j = self._compute_descriptor_pair_by_batch(
+                        (
+                            descriptor_i,
+                            descriptor_j,
+                            descriptor_batch_ids,
+                        ) = self._compute_descriptor_pair_by_batch(
                             refined_features=refined_features,
                             semantic_logits=semantic_logits,
                             xyz=xyz_cat,
@@ -1819,13 +2084,42 @@ class Trainer(object):
                         # CONTRASTIVE LOSS
                         # =========================================================
 
+                        descriptor_metadata = None
                         if descriptor_i is not None:
+                            descriptor_memory = self._get_descriptor_memory(
+                                descriptor_i.device
+                            )
+                            descriptor_memory_metadata = (
+                                self._get_descriptor_memory_metadata(
+                                    descriptor_i.device
+                                )
+                            )
+                            descriptor_metadata = (
+                                self._build_descriptor_metadata(
+                                    batch_metadata,
+                                    descriptor_batch_ids,
+                                    descriptor_i.device,
+                                )
+                            )
+                            candidate_metadata = (
+                                self._concat_descriptor_metadata(
+                                    descriptor_metadata,
+                                    descriptor_memory_metadata,
+                                )
+                            )
                             contrastive_dict = self.contrastive_loss(
                                 descriptor_i.float(),
-                                descriptor_j.float()
+                                descriptor_j.float(),
+                                z_memory=descriptor_memory,
+                                query_metadata=descriptor_metadata,
+                                candidate_metadata=candidate_metadata,
                             )
 
                             contrastive_loss = contrastive_dict["L_total"]
+                            loss_contrastive_meter.update(
+                                contrastive_loss.item(),
+                                descriptor_i.shape[0],
+                            )
                         else:
                             contrastive_dict = {}
                             contrastive_loss = torch.tensor(0.0, device=device)
@@ -2011,11 +2305,7 @@ class Trainer(object):
                 elif phase == 2:
 
                     refine_pred = refine_logits.argmax(dim=1).unsqueeze(0)
-                    self.metrics.addBatch(refine_pred, labels_pts.unsqueeze(0))
 
-                    # -------------------------
-                    # FUSION
-                    # -------------------------
                     self.metrics_refine.addBatch(
                         refine_pred,
                         labels_pts.unsqueeze(0)
@@ -2058,7 +2348,6 @@ class Trainer(object):
                     loss_img_meter.update(loss_lov_cam.item(), input_feature.size(0))
 
                     refine_pred = refine_logits.argmax(dim=1).unsqueeze(0)
-                    self.metrics_refine.addBatch(refine_pred, labels_pts.unsqueeze(0))
 
                     # -------------------------
                     # REFINE
@@ -2101,6 +2390,15 @@ class Trainer(object):
                             descriptor_i,
                             descriptor_j
                         )
+                        if (
+                            mode == "Validation"
+                            and descriptor_metadata is not None
+                        ):
+                            self.metric_descriptor.addSpatialBatch(
+                                descriptor_i,
+                                descriptor_metadata["frame"],
+                                descriptor_metadata["pose"],
+                            )
 
                 else:    
 
@@ -2117,9 +2415,10 @@ class Trainer(object):
                     # -------------------------
                     # FUSION
                     # -------------------------
+                    fusion_range_pred = torch.argmax(lidar_pred, dim=1)
                     self.metrics_fusion.addBatch(
-                        fusion_pred_cat,
-                        labels_pts.unsqueeze(0)
+                        fusion_range_pred,
+                        input_label,
                     )
 
                     mean_iou_fusion, class_iou_fusion = self.metrics_fusion.getIoU()
@@ -2145,6 +2444,15 @@ class Trainer(object):
                             descriptor_i,
                             descriptor_j
                         )
+                        if (
+                            mode == "Validation"
+                            and descriptor_metadata is not None
+                        ):
+                            self.metric_descriptor.addSpatialBatch(
+                                descriptor_i,
+                                descriptor_metadata["frame"],
+                                descriptor_metadata["pose"],
+                            )
                         
             loss_meter.update(total_loss.item(), input_feature.size(0))
 
@@ -2240,6 +2548,30 @@ class Trainer(object):
                     mode, self.settings.n_epochs, epoch+1, total_iter, batch_idx+1, data_cost_time, process_cost_time)
 
                     log_str += "LR Descr {:.6f} ".format(lr)                    
+
+                else:
+                    lr = descriptor_lr
+                    log_str = (
+                        ">>> {} E[{:03d}|{:03d}] I[{:04d}|{:04d}] "
+                        "DT[{:.3f}] PT[{:.3f}] "
+                    ).format(
+                        mode,
+                        self.settings.n_epochs,
+                        epoch + 1,
+                        total_iter,
+                        batch_idx + 1,
+                        data_cost_time,
+                        process_cost_time,
+                    )
+                    log_str += (
+                        "Joint Loss {:.4f} Fusion IoU {:.4f} "
+                        "Refine IoU {:.4f} ContrastiveLoss {:.4f} "
+                    ).format(
+                        loss_meter.avg,
+                        mean_iou_fusion.item(),
+                        mean_iou_pcd.item(),
+                        loss_contrastive_meter.avg,
+                    )
 
                 log_str += "RT {}".format(remain_time)
                 self.recorder.logger.info(log_str)
@@ -2467,9 +2799,21 @@ class Trainer(object):
 
             elif phase == 5:
                 metrics = self.metric_descriptor.computeMetrics()
+                self._append_descriptor_metrics_csv(
+                    mode=mode,
+                    epoch=epoch,
+                    refine_lr=refine_lr,
+                    descriptor_lr=descriptor_lr,
+                    loss_refine=loss_refine_meter.avg,
+                    contrastive_loss=loss_contrastive_meter.avg,
+                    mean_acc_pcd=mean_acc_pcd.item(),
+                    mean_iou_pcd=mean_iou_pcd.item(),
+                    metrics=metrics,
+                )
                 log_str = (
                     ">>> {} Joint Loss {:.4f} Fusion IoU {:.4f} "
-                    "Refine IoU {:.4f} Top1 {:.4f} Recall_10 {:.4f}"
+                    "Refine IoU {:.4f} Top1 {:.4f} Recall_10 {:.4f} "
+                    "SpatialRecall_10 {:.4f}"
                 ).format(
                     mode,
                     loss_meter.avg,
@@ -2477,6 +2821,7 @@ class Trainer(object):
                     mean_iou_pcd.item(),
                     metrics["top1"],
                     metrics["recall"][10],
+                    metrics["spatial_recall"][10],
                 )
                 self.recorder.tensorboard.add_scalar(
                     f"{mode}/Descriptor/Top1", metrics["top1"], epoch
@@ -2538,5 +2883,26 @@ class Trainer(object):
             "last": 0,
             "phase": phase            
         }
+        if phase in (4, 5):
+            result_metrics["descriptor"] = {
+                "top1": float(metrics["top1"]),
+                "recall": {
+                    str(key): float(value)
+                    for key, value in metrics["recall"].items()
+                },
+                "spatial_recall": {
+                    str(key): float(value)
+                    for key, value in metrics["spatial_recall"].items()
+                },
+                "spatial_queries": int(metrics["spatial_queries"]),
+                "positive_similarity": float(
+                    metrics["positive_similarity"]
+                ),
+                "negative_similarity": float(
+                    metrics["negative_similarity"]
+                ),
+                "embedding_std": float(metrics["embedding_std"]),
+                "num_descriptors": int(metrics["num_descriptors"]),
+            }
 
         return result_metrics

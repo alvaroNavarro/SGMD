@@ -119,7 +119,7 @@ class Inference(object):
                 0).unsqueeze(2).unsqueeze(2).to(self.device)
 
             pbar = tqdm(total=len(self.val_loader))
-            for i, (proj_data, input_mask, input_label, unproj_mapped_pointcloud, unproj_keep_poincloud, unproj_labels, n_points, depth) in enumerate(dataloader):
+            for i, (proj_data, input_mask, input_label, unproj_mapped_pointcloud, unproj_keep_poincloud, unproj_labels, n_points, metadata) in enumerate(dataloader):
                 t_process_start = time.time()
                 
                 uproj_x_idx = unproj_mapped_pointcloud[0, :, 0].long().to(self.device)
@@ -184,11 +184,14 @@ class Inference(object):
 
                 uproj_x_idx = uproj_x_idx[:n_valid]
                 uproj_y_idx = uproj_y_idx[:n_valid]
-                uproj_depth = depth[0][:n_valid].to(self.device)
                 valid_scan_points = unproj_keep_poincloud[0, :n_valid].cpu().numpy()
 
                 uproj_x_idx = torch.clamp(uproj_x_idx, 0, H-1)
                 uproj_y_idx = torch.clamp(uproj_y_idx, 0, W-1)
+                if torch.is_tensor(metadata):
+                    uproj_depth = metadata[0][:n_valid].to(self.device)
+                else:
+                    uproj_depth = proj_depth[uproj_x_idx, uproj_y_idx].to(self.device)
 
                 if self.knn_flag:
                     # knn post process

@@ -159,6 +159,12 @@ class Experiment(object):
                 self.trainer.descriptor_head.load_state_dict(
                     checkpoint_data["descriptor_head"]
                 )
+            self.trainer.descriptor_memory_bank = checkpoint_data.get(
+                "descriptor_memory_bank"
+            )
+            self.trainer.descriptor_memory_metadata = checkpoint_data.get(
+                "descriptor_memory_metadata"
+            )
             optimizer_map = {
                 "optimizer": self.trainer.optimizer,
                 "aux_optimizer": self.trainer.aux_optimizer,
@@ -187,6 +193,10 @@ class Experiment(object):
             "model": self.model.state_dict(),
             "refine_module": self.trainer.refine_module.state_dict(),
             "descriptor_head": self.trainer.descriptor_head.state_dict(),
+            "descriptor_memory_bank": self.trainer.descriptor_memory_bank,
+            "descriptor_memory_metadata": (
+                self.trainer.descriptor_memory_metadata
+            ),
             "optimizer": self.trainer.optimizer.state_dict(),
             "aux_optimizer": (
                 self.trainer.aux_optimizer.state_dict()
@@ -228,6 +238,21 @@ class Experiment(object):
             phase_info = self.settings.phase_for_epoch(epoch)
             if phase_info["phase"] != active_phase:
                 active_phase = phase_info["phase"]
+                resuming_same_phase = (
+                    active_phase == self.resume_phase
+                )
+                if (
+                    active_phase
+                    in self.settings.descriptor_memory_reset_phases
+                    and not resuming_same_phase
+                ):
+                    self.trainer.descriptor_memory_bank = None
+                    self.trainer.descriptor_memory_metadata = None
+                    if self.recorder is not None:
+                        self.recorder.logger.info(
+                            "reset descriptor memory at phase {} boundary"
+                            .format(active_phase)
+                        )
                 self._activate_phase(phase_info)
                 if (
                     active_phase == self.resume_phase
@@ -239,7 +264,14 @@ class Experiment(object):
 
             val_result = self.trainer.run(epoch, mode="Train")       
 
-            if epoch % self.settings.val_frequency == 0 or epoch == self.settings.n_epochs - 1:
+            phase_ends_here = (
+                epoch + 1 == int(phase_info["end_epoch"])
+            )
+            if (
+                epoch % self.settings.val_frequency == 0
+                or epoch == self.settings.n_epochs - 1
+                or phase_ends_here
+            ):
                 val_result = self.trainer.run(epoch, mode="Validation")              
                 metrics_path = os.path.join(
                     self.settings.phase_path, "validation_metrics.jsonl"
@@ -331,6 +363,18 @@ class Experiment(object):
                         for k, v in best_val_result.items():
                             log_str += "{}: {} ".format(k, v)
                         self.recorder.logger.info(log_str)
+
+            if (
+                phase_ends_here
+                and self.settings.stop_after_phase == active_phase
+            ):
+                if self.recorder is not None:
+                    self.recorder.logger.info(
+                        "Stopping cleanly after phase {} at epoch {}. "
+                        "Resume from checkpoint_latest.pth to continue."
+                        .format(active_phase, epoch)
+                    )
+                break
         cost_time = time.time() - t_start
         if self.recorder is not None:
             self.recorder.logger.info("==== total cost time: {}".format(

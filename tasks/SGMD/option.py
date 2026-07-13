@@ -96,6 +96,24 @@ class Option(object):
         self.is_debug = self.config["is_debug"]
         self.val_frequency = self.config["val_frequency"]
         self.deterministic = self.config.get("deterministic", False)
+        self.print_model_summary = self.config.get(
+            "print_model_summary",
+            True,
+        )
+        stop_after_phase = os.environ.get(
+            "SGMD_STOP_AFTER_PHASE",
+            self.config.get("stop_after_phase"),
+        )
+        self.stop_after_phase = (
+            int(stop_after_phase)
+            if stop_after_phase is not None
+            else None
+        )
+        if (
+            self.stop_after_phase is not None
+            and self.stop_after_phase not in {1, 2, 3, 4, 5}
+        ):
+            raise ValueError("stop_after_phase must be between 1 and 5")
 
         # --------------------------- model options -----------------------
         self.net_type = self.config["net_type"]
@@ -115,7 +133,57 @@ class Option(object):
         self.contrastive_temperature = float(
             self.config.get("contrastive_temperature", 0.07)
         )
+        descriptor_config = self.config.get("descriptor", {})
+        self.descriptor_loss_variant = descriptor_config.get(
+            "loss_variant",
+            "spatial_multi_positive_infonce_memory_bank",
+        )
+        self.semantic_alignment_weight = float(
+            descriptor_config.get("semantic_alignment_weight", 0.1)
+        )
+        self.spatial_positive_distance = float(
+            descriptor_config.get("spatial_positive_distance", 5.0)
+        )
+        self.spatial_negative_exclusion_distance = float(
+            descriptor_config.get(
+                "spatial_negative_exclusion_distance",
+                10.0,
+            )
+        )
+        self.spatial_hard_negative_distance = float(
+            descriptor_config.get("spatial_hard_negative_distance", 20.0)
+        )
+        self.spatial_hard_negative_topk = int(
+            descriptor_config.get("spatial_hard_negative_topk", 0)
+        )
+        self.spatial_hard_negative_weight = float(
+            descriptor_config.get("spatial_hard_negative_weight", 1.0)
+        )
+        self.spatial_temporal_window = int(
+            descriptor_config.get("spatial_temporal_window", 50)
+        )
+        self.descriptor_memory_size = int(
+            descriptor_config.get("descriptor_memory_size", 4096)
+        )
+        self.descriptor_memory_reset_phases = {
+            int(phase)
+            for phase in descriptor_config.get(
+                "reset_memory_on_phase_start",
+                [],
+            )
+        }
         self.cls_freq = self.config["cls_freq"]
+        self.train_sequences = [
+            int(sequence)
+            for sequence in self.config.get(
+                "train_sequences",
+                [0, 1, 2, 3, 4, 5, 6, 7, 9, 10],
+            )
+        ]
+        self.validation_sequences = [
+            int(sequence)
+            for sequence in self.config.get("validation_sequences", [8])
+        ]
 
         # --------------------------- checkpoint model ----------------------
         checkpoint_value = os.environ.get(

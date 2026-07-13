@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "created_on": "2026-07-12",
+  "environment_name": "segmentation_python3_8",
+  "purpose": "Environment observed during SGMD paper-v1 clean five-phase reproduction.",
+  "platform": "Linux-5.10.102.1-microsoft-standard-WSL2-x86_64-with-glibc2.17",
+  "hardware": {
+    "gpu": "NVIDIA TITAN RTX",
+    "cuda_device_capability": "7.5",
+    "nvidia_smi_query": "unavailable in this WSL session"
+  },
+  "core_versions": {
+    "python": "3.8.20",
+    "python_executable": "/home/alvaro/miniconda3/envs/segmentation_python3_8/bin/python",
+    "pytorch": "2.4.1",
+    "torchvision": "0.20.0",
+    "torchaudio": "2.4.1",
+    "torch_cuda_runtime": "12.1",
+    "cudnn_version": "90100",
+    "torchsparse": "1.4.0",
+    "numpy": "1.24.3",
+    "scipy": "1.10.1",
+    "opencv_python": "4.10.0",
+    "pyyaml": "6.0.2",
+    "tqdm": "4.67.3"
+  },
+  "pip_freeze_excerpt": [
+    "opencv-python==4.10.0",
+    "opencv-python-headless==4.10.0",
+    "pandas==2.0.3",
+    "pykitti==0.3.1",
+    "torch==2.4.1",
+    "torchaudio==2.4.1",
+    "torchinfo==1.8.0",
+    "torchsparse==1.4.0",
+    "torchvision==0.20.0",
+    "triton==3.0.0"
+  ],
+  "conda_explicit_lock_available": true,
+  "note": "The public requirements remain intentionally unpinned. This lock records the tested stack for the reproduced checkpoint; regenerate a full conda explicit lock before packaging a binary release if the environment must be rebuilt byte-for-byte.",
+  "pip_freeze_file": "artifacts/paper_v1_pip_freeze.txt",
+  "conda_explicit_file": "artifacts/paper_v1_conda_explicit.txt"
+}

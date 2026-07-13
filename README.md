@@ -303,6 +303,14 @@ must be distributed together. Before labeling a configuration as the paper
 configuration, compare it against the archived training log and checkpoint
 metadata.
 
+The frozen configuration and checkpoint manifest for the selected article
+model are documented in [the paper-v1 reference](docs/PAPER_V1.md). Validate
+the local files and SHA-256 checksums without starting training:
+
+```bash
+python tools/verify_paper_v1.py
+```
+
 The preferred restart mechanism is the environment variable:
 
 ```bash
@@ -407,6 +415,49 @@ per_query.csv
 candidates.csv
 ```
 
+## Semantic and Landmark Consistency Evaluation
+
+The article evaluation also measures whether the retrieved candidates are
+semantically compatible with the query, independently of their absolute spatial
+distance. This is useful because SGMD is designed as a semantic candidate
+generator whose output can later be verified by geometry or graph association.
+
+Two consistency metrics are packaged:
+
+- `mean_submap_semantic_consistency@K`: histogram intersection between the
+  query and Top-K candidate semantic class distributions.
+- `mean_submap_landmark_consistency@K`: the same measurement restricted to
+  long-term landmark classes: `building`, `trunk`, `pole`, and `traffic-sign`.
+
+Run the submap protocol:
+
+```bash
+python scripts/evaluate_semantic_consistency.py \
+  configs/eval/semantic_consistency_submap.yaml
+python tools/plotting/plot_semantic_consistency.py \
+  "${SGMD_OUTPUT_ROOT}/evaluation/semantickitti/sequence_08/retrieval_submap/semantic_consistency/metrics.json"
+```
+
+Frame-level consistency can be reproduced with:
+
+```bash
+python scripts/evaluate_semantic_consistency.py \
+  configs/eval/semantic_consistency_frame.yaml
+```
+
+Generated files:
+
+```text
+semantic_consistency/
+|-- metrics.json
+|-- per_query_consistency.csv
+|-- candidate_consistency.csv
+|-- frame_signature_summary.csv
+|-- semantic_signatures.npz
+|-- semantic_landmark_consistency_at_k.png
+`-- semantic_landmark_cosine_at_k.png
+```
+
 ## Plotting
 
 Metrics and figures are intentionally separated. Plot Recall@K after the
@@ -445,17 +496,18 @@ reorganization.
 |---|---|---|
 | Five-phase schedule and phase folders | Implemented | Boundary and path contract tests |
 | Atomic checkpoint and in-place resume | Implemented | Static review and resume-path contract checks |
-| Multimodal training entry point | Implemented, GPU validation pending | Python compilation and Bash syntax checks |
-| Segmentation inference | Implemented, GPU validation pending | Configuration and output contract review |
-| Global descriptor extraction | Implemented, GPU validation pending | Versioned `descriptors.pt` contract |
-| Frame and submap retrieval | Implemented | Recall@K, MRR, p90 error and candidate CSV |
-| Article semantic-consistency evaluation | Not packaged | No public consistency or baseline adapters yet |
-| Clean-environment reproduction | Pending | No archived end-to-end execution from this package |
+| Multimodal training entry point | Implemented, GPU smoke passed | Five-phase SemanticKITTI train/validation smoke on 2026-07-05 |
+| Segmentation inference | Implemented, GPU validated | Sequence 08 publication visual inference and 3D audit artifacts |
+| Global descriptor extraction | Implemented, GPU validated | 4071 sequence-08 descriptors extracted from the phase-5 checkpoint |
+| Frame and submap retrieval | Implemented, GPU-evaluated | Recall@K, MRR, p90 error and candidate CSV for sequence 08 |
+| Article semantic-consistency evaluation | Implemented, sequence-08 evaluated | Semantic/landmark consistency metrics, signatures, CSV files, and plots |
+| Clean-environment reproduction | Completed locally | Five-phase paper-v1 run completed through epoch index 109; see `artifacts/paper_v1_clean_reproduction_manifest.json` |
 
-The structural audit successfully compiled all Python modules and validated
-the syntax of the three Bash workflows. Unit tests and GPU workflows were not
-executed in the audit environment because PyTorch, PyYAML, TorchSparse, and
-pytest were not installed there.
+The structural audit compiled all Python modules and validated the syntax of
+the three Bash workflows. The paper-v1 runtime was subsequently validated with
+a five-phase SemanticKITTI GPU smoke test. The full paper-v1 clean
+reproduction was completed locally through epoch index 109 and is recorded in
+`artifacts/paper_v1_clean_reproduction_manifest.json`.
 
 ## Pending work
 
@@ -464,43 +516,56 @@ public reproduction package.
 
 ### Required before public release
 
-1. **Run a clean end-to-end reproduction.** Train or resume each phase, run
-   segmentation inference, extract descriptors, and execute frame/submap
-   retrieval on a clean CUDA environment.
-2. **Publish release artifacts.** Provide the selected checkpoint, SHA-256
-   checksum, exact paper YAML, raw metric files, and a small expected-output
-   manifest.
-3. **Lock the software environment.** Record tested Python, PyTorch,
-   torchvision, CUDA, TorchSparse, and dependency versions in a lock file.
-   The current requirements intentionally remain unpinned.
-4. **Finalize publication metadata.** Replace `SGMD Contributors` in
-   `CITATION.cff` and `LICENSE` with the approved author/copyright information,
-   then add the paper title, venue, DOI, and release identifier.
+1. **Run a clean end-to-end reproduction.** Completed locally for the
+   five-phase paper-v1 schedule through epoch index 109. The release manifest
+   records the run folder, selected checkpoint, expected metrics, and raw metric
+   files.
+2. **Publish release artifacts.** Local artifact manifest created in
+   `artifacts/paper_v1_clean_reproduction_manifest.json`. Large checkpoints
+   and logs remain outside Git and are identified by SHA-256.
+3. **Lock the software environment.** Tested stack recorded in
+   `artifacts/paper_v1_environment_lock.json`. The current requirements
+   intentionally remain unpinned.
+4. **Finalize publication metadata.** Pending submission. Keep
+   `SGMD Contributors` in `CITATION.cff` and `LICENSE` until the approved
+   author/copyright information, paper title, venue, DOI, and release
+   identifier are available. See `docs/PUBLICATION_METADATA_TODO.md`.
 
 ### Required for full article evaluation
 
-1. Implement and test `mean_submap_semantic_consistency@K` and
-   `mean_submap_landmark_consistency@K`.
-2. Package the landmark-aware re-ranking used in the reported comparison.
-3. Add reproducible adapters or documented imports for Scan Context, M2DP,
-   MinkLoc3D, and Overlap Transformer under the same submap protocol.
-4. Extend plotting beyond Recall@K to the semantic/landmark consistency and
-   comparison figures reported in the article.
-5. Store the semantic and landmark signatures required by those metrics in a
-   versioned evaluation artifact.
+1. **Semantic and landmark consistency metrics.** Completed for frame and
+   submap retrieval on SemanticKITTI sequence 08. The packaged evaluator writes
+   `metrics.json`, per-query CSV files, candidate-level CSV files, semantic
+   signatures, and consistency plots.
+2. **Landmark-aware re-ranking.** Still pending as a packaged public protocol.
+   The current release evaluates the retrieved candidates but does not yet
+   re-rank them inside the public script.
+3. **Baseline adapters.** Still pending as public reproducible adapters or
+   documented imports for Scan Context, M2DP, MinkLoc3D, and Overlap
+   Transformer under the same submap protocol.
+4. **Article comparison figures.** Partially complete. Recall@K and
+   semantic/landmark consistency plots are packaged; cross-method comparison
+   plots remain pending until the baseline adapters are finalized.
+5. **Versioned semantic signatures.** Completed for the packaged consistency
+   evaluation through `semantic_signatures.npz`.
 
 ### Engineering follow-up
+
+These items are outside the article-evaluation path and are not required to
+interpret the current SemanticKITTI results, but they remain useful before a
+long-term public maintenance release.
 
 1. Move the hard-coded SemanticKITTI train split
    `[00-07, 09, 10]` and validation split `[08]` into YAML.
 2. Add a small GPU integration test covering one training step, phase
-   transition, atomic resume, inference, and descriptor extraction.
+   transition, atomic resume, inference, descriptor extraction, and semantic
+   consistency evaluation.
 3. Add CI for compilation, `ruff`, Bash syntax, and CPU contract tests.
 4. Either implement distributed/multi-GPU training or remove the currently
    exposed distributed placeholders; the supported training path is
    single-GPU CUDA.
-5. Mark `UVDataset` explicitly as experimental until a documented
-   configuration and semantic/odometry validation protocol are released.
+5. Remove or isolate unsupported dataset code paths from the public
+   SemanticKITTI-only release.
 6. Remove or isolate legacy compatibility code after old checkpoints no
    longer need names such as `MMP_Net`, `MMPSS`, and the misspelled
    `constrastive_loss.py`.

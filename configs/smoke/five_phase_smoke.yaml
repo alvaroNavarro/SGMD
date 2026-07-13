@@ -1,0 +1,130 @@
+# One train and one validation batch per phase. This validates control flow,
+# checkpointing, resume, spatial loss, and memory without measuring quality.
+
+save_path: "${SGMD_OUTPUT_ROOT}/smoke"
+seed: 1
+deterministic: false
+gpu: "0"
+print_frequency: 100
+n_threads: 0
+experiment_id: "sgmd_five_phase_smoke"
+rank: 0
+
+val_only: false
+has_label: true
+is_debug: true
+print_model_summary: false
+val_frequency: 1
+
+output:
+  save_checkpoints: true
+  save_training_images: false
+  save_tensorboard: false
+  save_tensorboard_images: false
+  save_batch_features: false
+  resume_in_place: true
+
+n_epochs: 5
+batch_size: [2, 2]
+phase_schedule:
+  - {phase: 1, name: "fusion", start_epoch: 0, end_epoch: 1}
+  - {phase: 2, name: "refinement", start_epoch: 1, end_epoch: 2}
+  - {phase: 3, name: "segmentation_joint", start_epoch: 2, end_epoch: 3}
+  - {phase: 4, name: "descriptor", start_epoch: 3, end_epoch: 4}
+  - {phase: 5, name: "full_joint", start_epoch: 4, end_epoch: 5}
+
+lidar_lr: 0.0001
+refine_lr: 0.001
+descriptor_lr: 0.0001
+aux_lr: 0.000005
+warmup_epochs: 1
+momentum: 0.9
+weight_decay: 0.00001
+
+dataset: "SemanticKitti"
+nclasses: 20
+data_root: "${SEMANTICKITTI_ROOT}"
+dataset_config_path: "../../pc_processor/dataset/semantic_kitti/semantic-kitti.yaml"
+train_sequences: [0]
+validation_sequences: [8]
+
+net_type: "SGMD"
+fusion_module: "ffam_pp"
+base_channels: 32
+img_backbone: "resnet34"
+imagenet_pretrained: false
+
+descriptor_hidden_dim: 128
+descriptor_dim: 256
+contrastive_temperature: 0.07
+descriptor:
+  loss_variant: "spatial_multi_positive_infonce_memory_bank"
+  semantic_alignment_weight: 0.1
+  spatial_positive_distance: 5.0
+  spatial_negative_exclusion_distance: 10.0
+  spatial_hard_negative_distance: 20.0
+  spatial_hard_negative_topk: 0
+  spatial_hard_negative_weight: 1.0
+  spatial_temporal_window: 50
+  descriptor_memory_size: 16
+  reset_memory_on_phase_start: [5]
+
+lambda: 0.3
+lambda_contrastive: 0.1
+gamma: 0.5
+tau: 0.7
+
+checkpoint: null
+pretrained_model: null
+
+cls_freq: [
+  0.0000e+00, 2.0249e+07, 4.9074e+04, 1.8646e+05, 9.5816e+05,
+  1.0277e+06, 1.6523e+05, 8.1118e+04, 8.0049e+04, 1.0812e+08,
+  4.6003e+06, 4.5098e+07, 1.2188e+06, 3.4767e+07, 2.5586e+07,
+  9.0230e+07, 2.5993e+06, 2.4159e+07, 1.3285e+06, 2.9594e+05
+]
+
+augmentation:
+  name: "Perspective View Projection"
+  p_flipx: 0.0
+  p_flipy: 0.0
+  p_transx: 0.0
+  trans_xmin: 0
+  trans_xmax: 0
+  p_transy: 0.0
+  trans_ymin: 0
+  trans_ymax: 0
+  p_transz: 0.0
+  trans_zmin: 0
+  trans_zmax: 0
+  p_rot_roll: 0.0
+  rot_rollmin: 0
+  rot_rollmax: 0
+  p_rot_pitch: 0.0
+  rot_pitchmin: 0
+  rot_pitchmax: 0
+  p_rot_yaw: 0.0
+  rot_yawmin: 0
+  rot_yawmax: 0
+  img_jitter: [0.0, 0.0, 0.0]
+
+sensor:
+  name: "HDL64"
+  type: "perception"
+  proj_h: 270
+  proj_w: 1206
+  proj_ht: 256
+  proj_wt: 1200
+  h_pad: 7
+  w_pad: 3
+  img_mean: [12.12, 10.88, 0.23, -1.04, 0.21]
+  img_stds: [12.32, 11.47, 6.91, 0.86, 0.16]
+
+post:
+  KNN:
+    use: false
+    params:
+      knn: 5
+      search: 5
+      sigma: 1.0
+      cutoff: 1.0

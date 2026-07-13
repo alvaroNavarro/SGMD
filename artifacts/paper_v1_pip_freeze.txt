@@ -1,0 +1,74 @@
+backports.cached-property==1.0.2
+Brotli @ file:///croot/brotli-split_1714483155106/work
+certifi @ file:///croot/certifi_1725551672989/work/certifi
+charset-normalizer @ file:///croot/charset-normalizer_1721748349566/work
+codecov==2.1.13
+coloredlogs==15.0.1
+colour-runner==0.1.1
+contourpy @ file:///home/conda/feedstock_root/build_artifacts/contourpy_1695554215751/work
+coverage==7.13.4
+cycler @ file:///home/conda/feedstock_root/build_artifacts/cycler_1696677705766/work
+deepdiff==8.6.1
+filelock @ file:///croot/filelock_1700591183607/work
+fonttools @ file:///home/conda/feedstock_root/build_artifacts/fonttools_1720359039462/work
+freetype-py @ file:///home/conda/feedstock_root/build_artifacts/freetype-py_1724961814627/work
+fsspec==2026.2.0
+gmpy2 @ file:///tmp/build/80754af9/gmpy2_1645455532332/work
+hsluv @ file:///home/conda/feedstock_root/build_artifacts/hsluv_1694485171561/work
+idna @ file:///croot/idna_1714398848350/work
+importlib_resources @ file:///home/conda/feedstock_root/build_artifacts/importlib_resources_1725921340658/work
+Jinja2 @ file:///croot/jinja2_1716993405101/work
+kiwisolver @ file:///home/conda/feedstock_root/build_artifacts/kiwisolver_1695379923772/work
+MarkupSafe @ file:///croot/markupsafe_1704205993651/work
+matplotlib @ file:///home/conda/feedstock_root/build_artifacts/matplotlib-suite_1695076686224/work
+mkl-fft @ file:///croot/mkl_fft_1695058164594/work
+mkl-random @ file:///croot/mkl_random_1695059800811/work
+mkl-service==2.4.0
+mpmath @ file:///croot/mpmath_1690848262763/work
+munkres==1.1.4
+networkx @ file:///croot/networkx_1690561992265/work
+numpy @ file:///work/mkl/numpy_and_numpy_base_1682953417311/work
+opencv-python==4.10.0
+opencv-python-headless==4.10.0
+packaging @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_packaging_1769093650/work
+pandas==2.0.3
+pillow @ file:///croot/pillow_1721059439630/work
+platformdirs @ file:///home/conda/feedstock_root/build_artifacts/platformdirs_1726613481435/work
+pooch @ file:///home/conda/feedstock_root/build_artifacts/pooch_1717777836653/work
+prettytable @ file:///home/conda/feedstock_root/build_artifacts/prettytable_1723580286499/work
+protobuf==4.25.3
+Pygments==2.19.2
+pykitti==0.3.1
+pyparsing @ file:///home/conda/feedstock_root/build_artifacts/pyparsing_1724616129934/work
+PyQt5==5.15.4
+PyQt5-sip==12.9.0
+PySocks @ file:///tmp/build/80754af9/pysocks_1605305779399/work
+python-dateutil @ file:///home/conda/feedstock_root/build_artifacts/python-dateutil_1709299778482/work
+pytz==2025.2
+PyYAML @ file:///croot/pyyaml_1728657952215/work
+requests @ file:///croot/requests_1721410876868/work
+rootpath==0.1.1
+scipy @ file:///home/conda/feedstock_root/build_artifacts/scipy-split_1683900206454/work/base/dist/scipy-1.10.1-cp38-cp38-linux_x86_64.whl#sha256=13ab5c17dedeb97a65ba90de1c51475f2d3ae0fe50bc43e9b018cc2943541de4
+sip @ file:///home/conda/feedstock_root/build_artifacts/sip_1646101181167/work
+six @ file:///home/conda/feedstock_root/build_artifacts/six_1620240208055/work
+sympy @ file:///croot/sympy_1734622612703/work
+tensorboardX @ file:///home/conda/feedstock_root/build_artifacts/tensorboardx_1692548726750/work
+termcolor==3.3.0
+toml @ file:///home/conda/feedstock_root/build_artifacts/toml_1604308577558/work
+torch==2.4.1
+torchaudio==2.4.1
+torchinfo==1.8.0
+torchsparse==1.4.0
+torchvision==0.20.0
+tornado @ file:///home/conda/feedstock_root/build_artifacts/tornado_1717722826518/work
+tox==4.34.1
+tqdm==4.67.3
+triton==3.0.0
+typing_extensions @ file:///croot/typing_extensions_1715268824938/work
+tzdata==2025.3
+unicodedata2 @ file:///home/conda/feedstock_root/build_artifacts/unicodedata2_1695847997538/work
+urllib3 @ file:///croot/urllib3_1727769808118/work
+virtualenv==20.36.1
+vispy @ file:///home/conda/feedstock_root/build_artifacts/vispy_1715910087235/work
+wcwidth @ file:///home/conda/feedstock_root/build_artifacts/wcwidth_1704731205417/work
+zipp @ file:///home/conda/feedstock_root/build_artifacts/zipp_1731262100163/work

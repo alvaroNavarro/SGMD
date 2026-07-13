@@ -1,0 +1,18 @@
+pretrained_path: ${SGMD_OUTPUT_ROOT}/phase02_refinement_best_iou/evaluation/semantickitti/sequence_08
+data_root: ${SEMANTICKITTI_ROOT}
+experiment_id: phase02_refinement_best_iou
+enable: true
+seq: 08
+ignore_semantics: false
+ignore_safety: false
+offset: 0
+every_n: 50
+max_images: 20
+out_dir: ${SGMD_OUTPUT_ROOT}/phase02_refinement_best_iou/visualization
+visual_style:
+  point_size: 1
+  background_radius: 1
+  background_alpha: 0.28
+  object_radius: 2
+  object_alpha: 0.92
+  draw_outline: true

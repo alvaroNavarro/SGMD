@@ -220,7 +220,29 @@ class DescriptorsGeneration(object):
         
         pbar = tqdm(total=len(self.val_loader))
 
-        for batch_idx, (input_feature, input_mask, input_label, mapped_pointcloud, keep_poincloud, unproj_labels, n_points) in enumerate(self.val_loader):
+        for batch_idx, batch in enumerate(self.val_loader):
+            if len(batch) == 8:
+                (
+                    input_feature,
+                    input_mask,
+                    input_label,
+                    mapped_pointcloud,
+                    keep_poincloud,
+                    unproj_labels,
+                    n_points,
+                    metadata,
+                ) = batch
+            else:
+                (
+                    input_feature,
+                    input_mask,
+                    input_label,
+                    mapped_pointcloud,
+                    keep_poincloud,
+                    unproj_labels,
+                    n_points,
+                ) = batch
+                metadata = None
 
             # =====================================================
             # LOAD BATCH
@@ -230,6 +252,14 @@ class DescriptorsGeneration(object):
 
             input_feature = input_feature.to(self.device)
             input_mask = input_mask.to(self.device)
+
+            h_pad = int(np.ceil(input_feature.size(2) / 64.0) * 64 - input_feature.size(2))
+            w_pad = int(np.ceil(input_feature.size(3) / 64.0) * 64 - input_feature.size(3))
+            padding_layer = torch.nn.ZeroPad2d(
+                (w_pad // 2, w_pad - w_pad // 2, h_pad // 2, h_pad - h_pad // 2)
+            )
+            input_feature = padding_layer(input_feature)
+            input_mask = padding_layer(input_mask)
 
             input_feature[:, 0:5] = (
                 input_feature[:, 0:5] - feature_mean) / feature_std * \
