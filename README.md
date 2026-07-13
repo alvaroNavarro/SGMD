@@ -509,67 +509,57 @@ a five-phase SemanticKITTI GPU smoke test. The full paper-v1 clean
 reproduction was completed locally through epoch index 109 and is recorded in
 `artifacts/paper_v1_clean_reproduction_manifest.json`.
 
-## Pending work
+## Current Package Status
 
-The items below define what remains before calling the repository a complete
-public reproduction package.
+The paper-v1 SemanticKITTI reproduction package is up to date for the current
+article workflow. The repository now includes:
 
-### Required before public release
+- the clean five-phase reproduction manifest;
+- the tested software environment lock files;
+- the exact paper-v1 YAML files;
+- segmentation inference and 3D audit configs;
+- descriptor extraction, frame retrieval, and submap retrieval;
+- semantic and landmark consistency evaluation for frame and submap retrieval;
+- plotting scripts for Recall@K and semantic/landmark consistency.
 
-1. **Run a clean end-to-end reproduction.** Completed locally for the
-   five-phase paper-v1 schedule through epoch index 109. The release manifest
-   records the run folder, selected checkpoint, expected metrics, and raw metric
-   files.
-2. **Publish release artifacts.** Local artifact manifest created in
-   `artifacts/paper_v1_clean_reproduction_manifest.json`. Large checkpoints
-   and logs remain outside Git and are identified by SHA-256.
-3. **Lock the software environment.** Tested stack recorded in
-   `artifacts/paper_v1_environment_lock.json`. The current requirements
-   intentionally remain unpinned.
-4. **Finalize publication metadata.** Pending submission. Keep
-   `SGMD Contributors` in `CITATION.cff` and `LICENSE` until the approved
-   author/copyright information, paper title, venue, DOI, and release
-   identifier are available. See `docs/PUBLICATION_METADATA_TODO.md`.
+Large checkpoints and raw experiment logs remain outside Git by design and are
+identified in the manifest by path and SHA-256 checksum.
 
-### Required for full article evaluation
+### Deferred Until Publication
 
-1. **Semantic and landmark consistency metrics.** Completed for frame and
-   submap retrieval on SemanticKITTI sequence 08. The packaged evaluator writes
-   `metrics.json`, per-query CSV files, candidate-level CSV files, semantic
-   signatures, and consistency plots.
-2. **Landmark-aware re-ranking.** Still pending as a packaged public protocol.
-   The current release evaluates the retrieved candidates but does not yet
-   re-rank them inside the public script.
-3. **Baseline adapters.** Still pending as public reproducible adapters or
-   documented imports for Scan Context, M2DP, MinkLoc3D, and Overlap
-   Transformer under the same submap protocol.
-4. **Article comparison figures.** Partially complete. Recall@K and
-   semantic/landmark consistency plots are packaged; cross-method comparison
-   plots remain pending until the baseline adapters are finalized.
-5. **Versioned semantic signatures.** Completed for the packaged consistency
-   evaluation through `semantic_signatures.npz`.
+Only publication metadata remains intentionally deferred. Keep
+`SGMD Contributors` in `CITATION.cff` and `LICENSE` until the approved
+author/copyright information, paper title, venue, DOI, and release identifier
+are available. See `docs/PUBLICATION_METADATA_TODO.md`.
 
-### Engineering follow-up
+### Non-Blocking Future Work
 
-These items are outside the article-evaluation path and are not required to
-interpret the current SemanticKITTI results, but they remain useful before a
-long-term public maintenance release.
+The items below are not required to interpret the current SemanticKITTI
+paper-v1 results. They are maintenance, extension, or comparison tasks for a
+later public release.
 
-1. Move the hard-coded SemanticKITTI train split
+1. Package landmark-aware re-ranking as a public protocol. The current release
+   evaluates retrieved candidates but does not yet re-rank them inside the
+   public script.
+2. Add public reproducible adapters or documented imports for Scan Context,
+   M2DP, MinkLoc3D, and Overlap Transformer under the same submap protocol.
+3. Add cross-method comparison plotting once the baseline adapters are
+   finalized.
+4. Move the hard-coded SemanticKITTI train split
    `[00-07, 09, 10]` and validation split `[08]` into YAML.
-2. Add a small GPU integration test covering one training step, phase
+5. Add a small GPU integration test covering one training step, phase
    transition, atomic resume, inference, descriptor extraction, and semantic
    consistency evaluation.
-3. Add CI for compilation, `ruff`, Bash syntax, and CPU contract tests.
-4. Either implement distributed/multi-GPU training or remove the currently
+6. Add CI for compilation, `ruff`, Bash syntax, and CPU contract tests.
+7. Either implement distributed/multi-GPU training or remove the currently
    exposed distributed placeholders; the supported training path is
    single-GPU CUDA.
-5. Remove or isolate unsupported dataset code paths from the public
+8. Remove or isolate unsupported dataset code paths from the public
    SemanticKITTI-only release.
-6. Remove or isolate legacy compatibility code after old checkpoints no
+9. Remove or isolate legacy compatibility code after old checkpoints no
    longer need names such as `MMP_Net`, `MMPSS`, and the misspelled
    `constrastive_loss.py`.
-7. Remove unused legacy utilities that introduce undeclared optional
+10. Remove unused legacy utilities that introduce undeclared optional
    dependencies, such as the TensorFlow-based logger, or move them behind an
    extras group.
 
