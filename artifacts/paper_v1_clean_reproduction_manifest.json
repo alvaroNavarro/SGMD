@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "release_id": "sgmd-paper-v1-clean-reproduction-local",
+  "status": "local-clean-reproduction-complete",
+  "created_on": "2026-07-12",
+  "dataset": {
+    "name": "SemanticKITTI",
+    "root_env": "SEMANTICKITTI_ROOT",
+    "train_sequences": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      10
+    ],
+    "validation_sequences": [
+      8
+    ]
+  },
+  "run": {
+    "output_root": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1",
+    "run_path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38",
+    "phase_folders": [
+      "phases/phase_01_fusion",
+      "phases/phase_02_refinement",
+      "phases/phase_03_segmentation_joint",
+      "phases/phase_04_descriptor",
+      "phases/phase_05_full_joint"
+    ],
+    "completed_epoch_index": 109,
+    "completed_phase": 5
+  },
+  "frozen_config": {
+    "path": "configs/paper/paper_v1.yaml",
+    "sha256": "a75432e21a418f360bb31f1223ecfa55bcb3f1228f5ce7c054712e017b338912",
+    "size_bytes": 3811
+  },
+  "checkpoints": {
+    "selected_descriptor_checkpoint": {
+      "role": "best validation descriptor Recall checkpoint within the clean phase-5 reproduction",
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_05_full_joint/checkpoint/best_Recall_model.pth",
+      "publication_filename": "sgmd_paper_v1_clean_best_recall_epoch102.pth",
+      "sha256": "3b79347bc5d57644e7c4939b0993b19e2b428876c01662303e56362e982a3c30",
+      "size_bytes": 502628709,
+      "epoch_index": 102,
+      "phase": 5,
+      "descriptor_memory_bank_shape": [
+        4096,
+        256
+      ]
+    },
+    "latest_training_checkpoint": {
+      "role": "last checkpoint after completing the clean five-phase reproduction",
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_05_full_joint/checkpoint/checkpoint_latest.pth",
+      "publication_filename": "sgmd_paper_v1_clean_latest_epoch109.pth",
+      "sha256": "690c97c3e7ed31a98aca696b30b01b38177c490108f5b213e2179a950370d585",
+      "size_bytes": 502628709,
+      "epoch_index": 109,
+      "phase": 5,
+      "descriptor_memory_bank_shape": [
+        4096,
+        256
+      ]
+    }
+  },
+  "raw_metric_files": [
+    {
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_04_descriptor/features/descriptor_metrics_Train.csv",
+      "size_bytes": 8680
+    },
+    {
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_04_descriptor/features/descriptor_metrics_Validation.csv",
+      "size_bytes": 5564
+    },
+    {
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_05_full_joint/features/descriptor_metrics_Train.csv",
+      "size_bytes": 2635
+    },
+    {
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/phases/phase_05_full_joint/features/descriptor_metrics_Validation.csv",
+      "size_bytes": 2106
+    },
+    {
+      "path": "/mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4, 2]-lr0.0001_2026-07-05_22_50_38/log/console.log",
+      "size_bytes": 111580556
+    }
+  ],
+  "expected_outputs": {
+    "phase_05_validation_epoch_109": {
+      "num_descriptors": 4070,
+      "spatial_queries": 616,
+      "top1": 0.9316953316953317,
+      "recall_5": 0.9980343980343981,
+      "recall_10": 1.0,
+      "positive_similarity": 0.9936165474556587,
+      "negative_similarity": 0.21643654669795268,
+      "embedding_std": 0.054883964359760284,
+      "spatial_recall_1": 0.0,
+      "spatial_recall_5": 0.0016233766233766235,
+      "spatial_recall_10": 0.011363636363636364,
+      "refine_acc": 0.7324975563249179,
+      "refine_iou": 0.5629911139260563
+    },
+    "phase_05_train_epoch_109": {
+      "num_descriptors": 19128,
+      "top1": 0.9995294855708908,
+      "recall_10": 1.0,
+      "positive_similarity": 0.9920914417427985,
+      "negative_similarity": 0.0002035745049712756,
+      "embedding_std": 0.062250711023807526,
+      "refine_acc": 0.9427915427994812,
+      "refine_iou": 0.8945682387346464
+    }
+  },
+  "publication_metadata": {
+    "status": "pending_submission",
+    "note": "CITATION.cff and LICENSE still contain provisional SGMD Contributors metadata until the approved author list, copyright holder, paper title, venue, DOI, and public release identifier are available."
+  }
+}

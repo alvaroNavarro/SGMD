@@ -76,6 +76,7 @@ class SemanticKitti(object):
         self.label_files = []
         self.image_files = []
         self.proj_matrix = {}
+        self.poses = {}
         self.fov_left = -45 / 180.0 * np.pi
         self.fov_right = 45 / 180.0 * np.pi
 
@@ -116,6 +117,10 @@ class SemanticKitti(object):
                 calib = self.read_calib(calib_path)
                 proj_matrix = np.matmul(calib["P2"], calib["Tr"])
                 self.proj_matrix[seq] = proj_matrix
+
+            pose_path = os.path.join(self.root, seq, "poses.txt")
+            if os.path.isfile(pose_path):
+                self.poses[seq] = self.read_poses(pose_path)
 
         # sort for correspondance
         if self.has_pcd:
@@ -238,6 +243,30 @@ class SemanticKitti(object):
         seq_id = path_split[-3]
         frame_id = path_split[-1].split(".")[0]
         return seq_id, frame_id
+
+    @staticmethod
+    def read_poses(pose_path):
+        poses = {}
+        with open(pose_path, "r") as pose_file:
+            for frame_id, line in enumerate(pose_file):
+                values = [float(value) for value in line.strip().split()]
+                if len(values) != 12:
+                    continue
+                pose = np.asarray(values, dtype=np.float32).reshape(3, 4)
+                poses[frame_id] = pose[:, 3]
+        return poses
+
+    def getPose(self, seq_id, frame_id):
+        seq_id = "{0:02d}".format(int(seq_id))
+        frame_id = int(frame_id)
+
+        if seq_id not in self.poses:
+            return np.zeros(3, dtype=np.float32)
+
+        return self.poses[seq_id].get(
+            frame_id,
+            np.zeros(3, dtype=np.float32),
+        )
 
     def labelMapping(self, label):
         label = self.class_map_lut[label]
@@ -614,4 +643,4 @@ class SemanticKittiRGB(SemanticKitti):
     @staticmethod
     def readPCD(path):
         pcd = np.fromfile(path, dtype=np.float32).reshape(-1, 8)
-        return pcd    
+        return pcd

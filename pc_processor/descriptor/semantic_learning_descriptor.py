@@ -27,7 +27,7 @@ class SemanticGuidedDescriptorHead(nn.Module):
         # ------------------------------
         self.conv_block = nn.Sequential(
             nn.Conv1d(in_channels, hidden_dim, 1),
-            nn.BatchNorm1d(hidden_dim),
+            nn.GroupNorm(num_groups=8, num_channels=hidden_dim),
             nn.ReLU(inplace=True)
         )
 

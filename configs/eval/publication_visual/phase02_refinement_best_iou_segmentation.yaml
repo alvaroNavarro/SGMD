@@ -1,0 +1,62 @@
+seed: 1
+gpu: '0'
+device: cuda
+print_frequency: 10
+n_threads: 4
+experiment_id: phase02_refinement_best_iou
+has_label: true
+is_debug: false
+dataset: SemanticKitti
+nclasses: 20
+sequence: 8
+data_root: ${SEMANTICKITTI_ROOT}
+dataset_config_path: /home/alvaro/SGMD/pc_processor/dataset/semantic_kitti/semantic-kitti.yaml
+net_type: MultimodalPerceptionNet
+base_channels: 32
+img_backbone: resnet34
+imagenet_pretrained: false
+fusion_module: ffam_pp
+descriptor_hidden_dim: 128
+descriptor_output_dim: 256
+checkpoint: /mnt/d/Alvaro_workspace/experiments/SGMD_paper_v1/runs/sgmd_semantickitti_ffam_pp_resnet34_e110-bs[4,
+  2]-lr0.0001_2026-07-05_22_50_38/phases/phase_02_refinement/checkpoint/best_IOU_model.pth
+output_path: ${SGMD_OUTPUT_ROOT}/phase02_refinement_best_iou/evaluation
+output:
+  save_predictions: true
+  save_pointcloud_copies: true
+augmentation:
+  name: Perspective View Projection
+  img_jitter:
+  - 0.0
+  - 0.0
+  - 0.0
+sensor:
+  name: HDL64
+  type: perception
+  proj_h: 256
+  proj_w: 1200
+  h_pad: 7
+  w_pad: 3
+  proj_ht: 256
+  proj_wt: 1200
+  pcd_mean:
+  - 12.12
+  - 10.88
+  - 0.23
+  - -1.04
+  - 0.21
+  pcd_stds:
+  - 12.32
+  - 11.47
+  - 6.91
+  - 0.86
+  - 0.16
+  num_views: 1
+post:
+  KNN:
+    use: false
+    params:
+      knn: 5
+      search: 5
+      sigma: 1.0
+      cutoff: 1.0
